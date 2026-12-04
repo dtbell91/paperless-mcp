@@ -1,0 +1,54 @@
+# Add these services to the same compose project as Paperless-ngx (or use `include:`).
+# Assumes the Paperless service is called `webserver`, as in the official compose files.
+#
+# Network layout:
+#   paperless-mcp  -> on `mcp-internal` only. That network is `internal: true`, so the
+#                     container has no route to the internet: it can reach Paperless and
+#                     the Tailscale sidecar, nothing else.
+#   ts-paperless-mcp -> Tailscale sidecar. Gives the server its own tailnet name and HTTPS
+#                     cert, and proxies https://paperless-mcp.<tailnet>.ts.net -> :8000.
+
+services:
+  paperless-mcp:
+    build: ./paperless-mcp
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      HOME: /tmp
+      PYTHONDONTWRITEBYTECODE: "1"
+      PAPERLESS_URL: http://webserver:8000
+      PAPERLESS_PUBLIC_URL: https://paperless.your-tailnet.ts.net   # where *you* open Paperless
+      PAPERLESS_TOKEN: ${PAPERLESS_MCP_PAPERLESS_TOKEN}              # token of the `claude` user
+      PAPERLESS_MCP_AUTH_TOKEN: ${PAPERLESS_MCP_AUTH_TOKEN}          # openssl rand -hex 32
+      PAPERLESS_MCP_READ_ONLY: "true"                                # flip once you trust it
+      # PAPERLESS_API_VERSION: "9"
+    networks: [mcp-internal]
+    depends_on: [webserver]
+
+  ts-paperless-mcp:
+    image: tailscale/tailscale:stable
+    hostname: paperless-mcp
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY}            # tag it, e.g. tag:paperless-mcp, and lock down with ACLs
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_USERSPACE: "true"
+    volumes:
+      - ts-paperless-mcp-state:/var/lib/tailscale
+      - ./paperless-mcp/serve.json:/config/serve.json:ro
+    networks: [mcp-internal, default]
+
+  # Paperless's webserver must also join the internal network so the MCP can reach it.
+  webserver:
+    networks: [default, mcp-internal]
+
+networks:
+  mcp-internal:
+    internal: true
+
+volumes:
+  ts-paperless-mcp-state:
