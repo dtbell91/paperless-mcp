@@ -49,19 +49,34 @@ can auto-approve reads and confirm writes.
 
 ## Running it
 
-Add the services in [`compose.yml`](compose.yml) to your Paperless-ngx compose project. It assumes
-the Paperless service is called `webserver`, as in the official compose files. Then set these in
-`.env` (see [`.env.example`](.env.example)):
+Written for Paperless-ngx v3 (REST API v10). [`compose.yml`](compose.yml) assumes the Paperless
+service is called `webserver`, as in the official compose files.
 
-```sh
-PAPERLESS_MCP_PAPERLESS_TOKEN=...   # API token of the dedicated Paperless user
-PAPERLESS_MCP_AUTH_TOKEN=...        # openssl rand -hex 32
-TS_AUTHKEY=...                      # tagged Tailscale auth key
-```
-
-```sh
-docker compose up -d --build
-```
+1. **Create the Paperless user.** In Settings → Users & Groups, add a user such as `claude`: not
+   superuser or staff, with view/add/change on documents, tags, correspondents and document types,
+   view/add on notes, and no delete permissions. Log in as it once and generate an API token.
+2. **Share documents with it.** Select your documents, open Permissions, add the user under Edit and
+   tick Merge. Do the same for tags, correspondents and document types it should see. For new
+   documents, add a workflow: trigger *Document Added*, action *Assignment*, edit permission for the user.
+3. **Let the server reach Paperless.** It connects to `http://webserver:8000`, so add `webserver` to
+   `PAPERLESS_ALLOWED_HOSTS` in Paperless's environment, or Paperless rejects the requests as
+   `DisallowedHost`. Setting `PAPERLESS_ALLOWED_HOSTS` replaces the list `PAPERLESS_URL` gives,
+   so list your usual hostname too:
+   ```sh
+   PAPERLESS_ALLOWED_HOSTS=paperless.your-tailnet.ts.net,webserver
+   ```
+4. **Add this repo and configure it.** Clone it into the folder holding your Paperless compose file,
+   then add the lines from [`.env.example`](.env.example) to the `.env` there. `COMPOSE_FILE` merges
+   this repo's `compose.yml` into the Paperless project, so plain `docker compose` commands manage
+   both and the clone needs no local edits. (`include:` won't work: it can't add a network to
+   `webserver`.) The Tailscale auth key needs a tag listed under `tagOwners` in your tailnet policy.
+   ```sh
+   cd ~/paperless && git clone https://github.com/dtbell91/paperless-mcp
+   ```
+5. **Start it.**
+   ```sh
+   docker compose up -d --build
+   ```
 
 The Tailscale sidecar serves it at `https://paperless-mcp.<tailnet>.ts.net/mcp`. For Claude Code:
 
@@ -78,9 +93,9 @@ For local use without Docker, set `MCP_TRANSPORT=stdio` and run `python server.p
 |---|---|---|
 | `PAPERLESS_URL` | required | Paperless base URL as the server reaches it |
 | `PAPERLESS_TOKEN` | required | Paperless API token |
-| `PAPERLESS_PUBLIC_URL` | `PAPERLESS_URL` | Base URL for the document links shown to you |
+| `PAPERLESS_PUBLIC_URL` | `PAPERLESS_URL` | Base URL for the document links shown to you (`compose.yml` reads `PAPERLESS_MCP_PUBLIC_URL` from `.env`) |
 | `PAPERLESS_API_VERSION` | `10` | Paperless REST API version (10 is the default in Paperless-ngx v3) |
-| `PAPERLESS_MCP_READ_ONLY` | `true` | Set to `false` to register write tools |
+| `PAPERLESS_MCP_READ_ONLY` | `true` | Set to `false` to register write tools (`compose.yml` reads it from `.env`) |
 | `PAPERLESS_MCP_AUTH_TOKEN` | — | Bearer token for the HTTP endpoint (required for HTTP) |
 | `MCP_TRANSPORT` | `http` | `http` or `stdio` |
 | `MCP_PORT` | `8000` | HTTP port |

@@ -15,7 +15,7 @@ from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
 
 PAPERLESS_URL = os.environ["PAPERLESS_URL"].rstrip("/")  # e.g. http://paperless:8000
 PAPERLESS_TOKEN = os.environ["PAPERLESS_TOKEN"]
-PUBLIC_URL = os.environ.get("PAPERLESS_PUBLIC_URL", PAPERLESS_URL).rstrip("/")
+PUBLIC_URL = (os.environ.get("PAPERLESS_PUBLIC_URL") or PAPERLESS_URL).rstrip("/")  # empty -> fallback
 API_VERSION = os.environ.get("PAPERLESS_API_VERSION", "10")  # Paperless-ngx v3; v9 also works
 READ_ONLY = os.environ.get("PAPERLESS_MCP_READ_ONLY", "true").lower() == "true"
 MCP_TOKEN = os.environ.get("PAPERLESS_MCP_AUTH_TOKEN")  # required unless MCP_TRANSPORT=stdio

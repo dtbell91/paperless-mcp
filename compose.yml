@@ -1,4 +1,6 @@
-# Add these services to the same compose project as Paperless-ngx (or use `include:`).
+# Merge this file into your Paperless-ngx compose project with COMPOSE_FILE in its .env
+# (see .env.example). `include:` won't work: it can't add a network to `webserver`.
+# Settings come from that .env too, so this file needs no local edits.
 # Assumes the Paperless service is called `webserver`, as in the official compose files.
 #
 # Network layout:
@@ -20,10 +22,10 @@ services:
       HOME: /tmp
       PYTHONDONTWRITEBYTECODE: "1"
       PAPERLESS_URL: http://webserver:8000
-      PAPERLESS_PUBLIC_URL: https://paperless.your-tailnet.ts.net   # where *you* open Paperless
+      PAPERLESS_PUBLIC_URL: ${PAPERLESS_MCP_PUBLIC_URL:-}            # where *you* open Paperless
       PAPERLESS_TOKEN: ${PAPERLESS_MCP_PAPERLESS_TOKEN}              # token of the `claude` user
       PAPERLESS_MCP_AUTH_TOKEN: ${PAPERLESS_MCP_AUTH_TOKEN}          # openssl rand -hex 32
-      PAPERLESS_MCP_READ_ONLY: "true"                                # flip once you trust it
+      PAPERLESS_MCP_READ_ONLY: ${PAPERLESS_MCP_READ_ONLY:-true}      # false registers write tools
       # PAPERLESS_API_VERSION: "10"
     networks: [mcp-internal]
     depends_on: [webserver]
