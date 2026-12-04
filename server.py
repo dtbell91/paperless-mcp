@@ -16,7 +16,7 @@ from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
 PAPERLESS_URL = os.environ["PAPERLESS_URL"].rstrip("/")  # e.g. http://paperless:8000
 PAPERLESS_TOKEN = os.environ["PAPERLESS_TOKEN"]
 PUBLIC_URL = os.environ.get("PAPERLESS_PUBLIC_URL", PAPERLESS_URL).rstrip("/")
-API_VERSION = os.environ.get("PAPERLESS_API_VERSION", "9")
+API_VERSION = os.environ.get("PAPERLESS_API_VERSION", "10")  # Paperless-ngx v3; v9 also works
 READ_ONLY = os.environ.get("PAPERLESS_MCP_READ_ONLY", "true").lower() == "true"
 MCP_TOKEN = os.environ.get("PAPERLESS_MCP_AUTH_TOKEN")  # required unless MCP_TRANSPORT=stdio
 TRANSPORT = os.environ.get("MCP_TRANSPORT", "http")
@@ -104,7 +104,8 @@ async def search_documents(
     page: int = 1,
 ) -> dict:
     """Search documents. `query` is Paperless full-text search (supports words, "phrases",
-    AND/OR, and fields like title:invoice). Filters are by name and are ANDed together.
+    AND/OR, and fields like title:invoice; plain words don't match notes or custom fields, so
+    use notes.note:word or custom_fields.value:word for those). Filters are by name and are ANDed together.
     With no arguments, lists the newest documents."""
     # truncate_content keeps Paperless from sending every result's full OCR text to this server.
     params: dict = {"page": page, "page_size": 25, "ordering": "-created", "truncate_content": "true"}
@@ -224,7 +225,8 @@ async def bulk_edit(
     for method, parameters in ops:
         await api("POST", "/documents/bulk_edit/",
                   json={"documents": document_ids, "method": method, "parameters": parameters})
-    return f"Applied {', '.join(m for m, _ in ops)} to {len(document_ids)} documents."
+    # Paperless runs bulk edits as a background task, so they may take a moment to show.
+    return f"Queued {', '.join(m for m, _ in ops)} for {len(document_ids)} documents."
 
 
 async def create_label(kind: Kind, name: str) -> dict:
@@ -235,7 +237,10 @@ async def create_label(kind: Kind, name: str) -> dict:
 
 async def add_note(document_id: int, note: str) -> str:
     """Add a note to a document (e.g. a summary, or why it was filed a certain way)."""
-    await api("POST", f"/documents/{document_id}/notes/", json={"note": note})
+    result = await api("POST", f"/documents/{document_id}/notes/", json={"note": note})
+    # Paperless reports a failed save as HTTP 200 with {"error": ...}, not an error status.
+    if isinstance(result, dict) and "error" in result:
+        raise RuntimeError(f"Paperless could not save the note: {result['error']}")
     return "Note added."
 
 

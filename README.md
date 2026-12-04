@@ -79,7 +79,7 @@ For local use without Docker, set `MCP_TRANSPORT=stdio` and run `python server.p
 | `PAPERLESS_URL` | required | Paperless base URL as the server reaches it |
 | `PAPERLESS_TOKEN` | required | Paperless API token |
 | `PAPERLESS_PUBLIC_URL` | `PAPERLESS_URL` | Base URL for the document links shown to you |
-| `PAPERLESS_API_VERSION` | `9` | Paperless REST API version |
+| `PAPERLESS_API_VERSION` | `10` | Paperless REST API version (10 is the default in Paperless-ngx v3) |
 | `PAPERLESS_MCP_READ_ONLY` | `true` | Set to `false` to register write tools |
 | `PAPERLESS_MCP_AUTH_TOKEN` | — | Bearer token for the HTTP endpoint (required for HTTP) |
 | `MCP_TRANSPORT` | `http` | `http` or `stdio` |

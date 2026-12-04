@@ -25,11 +25,16 @@ calls = []
 def handler(req: httpx.Request) -> httpx.Response:
     calls.append((req.method, req.url.path, dict(req.url.params), req.content.decode() or None))
     assert req.headers["Authorization"] == "Token t"
+    assert req.headers["Accept"] == "application/json; version=10"
     kind = req.url.path.split("/")[2]
     if req.method == "GET" and kind in LABELS:
         return httpx.Response(200, json={"count": 1, "results": LABELS[kind]})
     if req.url.path == "/api/documents/" and req.method == "GET":
         return httpx.Response(200, json={"count": 1, "results": [{**DOC, "__search_hit__": {"highlights": "notice of <span>assessment</span>"}}]})
+    if req.url.path == "/api/documents/42/notes/":
+        if json.loads(req.content)["note"] == "fail":  # Paperless signals a failed save with 200 + error
+            return httpx.Response(200, json={"error": "Error saving note, check logs for more detail."})
+        return httpx.Response(200, json=[{"id": 1, "note": "ok"}])
     if req.url.path == "/api/documents/42/":
         body = json.loads(req.content) if req.content else {}
         return httpx.Response(200, json={**DOC, **body})
@@ -60,6 +65,11 @@ async def main():
         print("update tags ->", r.data["tags"])
         r = await c.call_tool("bulk_edit", {"document_ids": [42, 43], "add_tags": ["Tax"], "document_type": "Notice"})
         print("bulk:", r.data)
+        r = await c.call_tool("add_note", {"document_id": 42, "note": "Filed as tax notice"})
+        print("note:", r.data)
+        r = await c.call_tool("add_note", {"document_id": 42, "note": "fail"}, raise_on_error=False)
+        assert r.is_error, "a 200 + error response must surface as a tool error"
+        print("note error:", r.content[0].text)
         r = await c.call_tool("search_documents", {"tags": ["Nope"]}, raise_on_error=False)
         print("unknown tag error:", r.content[0].text)
     print("\nrequests sent to Paperless:")

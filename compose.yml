@@ -24,7 +24,7 @@ services:
       PAPERLESS_TOKEN: ${PAPERLESS_MCP_PAPERLESS_TOKEN}              # token of the `claude` user
       PAPERLESS_MCP_AUTH_TOKEN: ${PAPERLESS_MCP_AUTH_TOKEN}          # openssl rand -hex 32
       PAPERLESS_MCP_READ_ONLY: "true"                                # flip once you trust it
-      # PAPERLESS_API_VERSION: "9"
+      # PAPERLESS_API_VERSION: "10"
     networks: [mcp-internal]
     depends_on: [webserver]
 
