@@ -6,8 +6,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with: { python-version: "3.13" }
-      - run: pip install -r requirements.txt
-      - run: python test_server.py
+      # Build first, then run the tests inside the image, so CI always tests the
+      # Python version the Dockerfile ships (Dependabot only bumps the Dockerfile).
       - run: docker build -t paperless-mcp .
+      - run: >
+          docker run --rm --network none
+          -v "$PWD/test_server.py:/app/test_server.py:ro"
+          paperless-mcp python test_server.py
