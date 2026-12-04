@@ -70,6 +70,10 @@ async def main():
         r = await c.call_tool("add_note", {"document_id": 42, "note": "fail"}, raise_on_error=False)
         assert r.is_error, "a 200 + error response must surface as a tool error"
         print("note error:", r.content[0].text)
+        await c.call_tool("create_label", {"kind": "document_types", "name": "Insurance Policy"})
+        [created] = [json.loads(b) for m, path, _, b in calls if m == "POST" and path == "/api/document_types/"]
+        assert created == {"name": "Insurance Policy", "matching_algorithm": 6}, created
+        print("create_label body:", created)
         r = await c.call_tool("search_documents", {"tags": ["Nope"]}, raise_on_error=False)
         print("unknown tag error:", r.content[0].text)
     print("\nrequests sent to Paperless:")

@@ -231,7 +231,9 @@ async def bulk_edit(
 
 async def create_label(kind: Kind, name: str) -> dict:
     """Create a new tag, correspondent or document type. Check list_labels first to avoid near-duplicates."""
-    item = await api("POST", f"/{kind}/", json={"name": name})
+    # matching_algorithm 6 is "Auto" (learned by the classifier), the Paperless UI's default for
+    # new labels. Without it the API creates the label with no matching, so it's never auto-assigned.
+    item = await api("POST", f"/{kind}/", json={"name": name, "matching_algorithm": 6})
     return {"kind": kind, "name": item["name"]}
 
 
