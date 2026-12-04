@@ -5,6 +5,7 @@ Permissions are enforced by Paperless itself: run this with a token belonging
 to a dedicated Paperless user that has no delete or admin rights.
 """
 
+import asyncio
 import os
 from datetime import date
 from typing import Literal
@@ -222,18 +223,44 @@ async def bulk_edit(
         ops.append(("set_document_type", {"document_type": (await resolve("document_types", [document_type]))[0]}))
     if not ops:
         raise ValueError("Nothing to change.")
+    results = []
     for method, parameters in ops:
-        await api("POST", "/documents/bulk_edit/",
-                  json={"documents": document_ids, "method": method, "parameters": parameters})
-    # Paperless runs bulk edits as a background task, so they may take a moment to show.
-    return f"Queued {', '.join(m for m, _ in ops)} for {len(document_ids)} documents."
+        queued = await api("POST", "/documents/bulk_edit/",
+                           json={"documents": document_ids, "method": method, "parameters": parameters})
+        status, detail = await wait_for_task(queued.get("task_id"))
+        if status == "failure":
+            raise RuntimeError(f"Paperless bulk edit {method} failed: {detail or 'no details given'}")
+        results.append(f"{method}: {'done' if status == 'success' else 'still running in Paperless'}")
+    return f"{len(document_ids)} documents. " + "; ".join(results)
+
+
+async def wait_for_task(task_id: str | None, timeout: float = 15) -> tuple[str, object]:
+    """Paperless runs bulk edits as background tasks; wait for the result so failures (e.g. missing
+    permissions on some documents) are reported instead of lost. Returns (status, detail)."""
+    if not task_id:
+        return "unknown", None
+    deadline = asyncio.get_running_loop().time() + timeout
+    while True:
+        data = await api("GET", "/tasks/", params={"task_id": task_id})
+        tasks = data.get("results", []) if isinstance(data, dict) else data  # v10 paginates, v9 doesn't
+        if tasks:
+            task = tasks[0]
+            status = str(task.get("status", "")).lower()
+            if status in ("success", "failure", "revoked"):
+                detail = task.get("result_data") or task.get("result")  # v10 / v9 field names
+                return ("failure" if status == "revoked" else status), detail
+        if asyncio.get_running_loop().time() >= deadline:
+            return "pending", None
+        await asyncio.sleep(0.5)
 
 
 async def create_label(kind: Kind, name: str) -> dict:
     """Create a new tag, correspondent or document type. Check list_labels first to avoid near-duplicates."""
     # matching_algorithm 6 is "Auto" (learned by the classifier), the Paperless UI's default for
     # new labels. Without it the API creates the label with no matching, so it's never auto-assigned.
-    item = await api("POST", f"/{kind}/", json={"name": name, "matching_algorithm": 6})
+    # owner None makes the label unowned, visible to every Paperless user like ones made in the UI by
+    # an admin. Without it Paperless makes this server's user the owner, hiding it from other users.
+    item = await api("POST", f"/{kind}/", json={"name": name, "matching_algorithm": 6, "owner": None})
     return {"kind": kind, "name": item["name"]}
 
 
