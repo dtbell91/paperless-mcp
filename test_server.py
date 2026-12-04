@@ -33,7 +33,10 @@ def handler(req: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"count": 1, "results": [{**DOC, "__search_hit__": {"highlights": "notice of <span>assessment</span>"}}]})
     if req.url.path == "/api/documents/bulk_edit/":
         body = json.loads(req.content)
-        return httpx.Response(200, json={"result": "OK", "task_id": "fail" if 99 in body["documents"] else "ok"})
+        task_id = "fail" if 99 in body["documents"] else "noperm" if 77 in body["documents"] else "ok"
+        return httpx.Response(200, json={"result": "OK", "task_id": task_id})
+    if req.url.path == "/api/tasks/" and req.url.params["task_id"] == "noperm":
+        return httpx.Response(403, json={"detail": "You do not have permission to perform this action."})
     if req.url.path == "/api/tasks/":  # API v10 shape: paginated, lowercase status, result_data
         if req.url.params["task_id"] == "fail":
             task = {"task_id": "fail", "status": "failure", "result_data": {"error_message": "Insufficient permissions"}}
@@ -77,6 +80,8 @@ async def main():
         r = await c.call_tool("bulk_edit", {"document_ids": [42, 99], "add_tags": ["Tax"]}, raise_on_error=False)
         assert r.is_error, "a failed bulk edit task must surface as a tool error"
         print("bulk error:", r.content[0].text)
+        r = await c.call_tool("bulk_edit", {"document_ids": [77], "add_tags": ["Tax"]})
+        print("bulk without task permission:", r.data)
         r = await c.call_tool("add_note", {"document_id": 42, "note": "Filed as tax notice"})
         print("note:", r.data)
         r = await c.call_tool("add_note", {"document_id": 42, "note": "fail"}, raise_on_error=False)

@@ -54,7 +54,7 @@ service is called `webserver`, as in the official compose files.
 
 1. **Create the Paperless user.** In Settings → Users & Groups, add a user such as `claude`: not
    superuser or staff, with view/add/change on documents, tags, correspondents and document types,
-   view/add on notes, and no delete permissions. Log in as it once and generate an API token.
+   view/add on notes, view on tasks (so bulk edits can report failures), and no delete permissions. Log in as it once and generate an API token.
 2. **Share documents with it.** Select your documents, open Permissions, add the user under Edit and
    tick Merge. Do the same for tags, correspondents and document types it should see. For new
    documents, add a workflow: trigger *Document Added*, action *Assignment*, edit permission for the user.

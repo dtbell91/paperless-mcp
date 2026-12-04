@@ -230,7 +230,8 @@ async def bulk_edit(
         status, detail = await wait_for_task(queued.get("task_id"))
         if status == "failure":
             raise RuntimeError(f"Paperless bulk edit {method} failed: {detail or 'no details given'}")
-        results.append(f"{method}: {'done' if status == 'success' else 'still running in Paperless'}")
+        results.append(f"{method}: " + {"success": "done", "pending": "still running in Paperless"}.get(
+            status, "queued (give the Paperless user view permission on tasks to confirm results)"))
     return f"{len(document_ids)} documents. " + "; ".join(results)
 
 
@@ -241,7 +242,12 @@ async def wait_for_task(task_id: str | None, timeout: float = 15) -> tuple[str, 
         return "unknown", None
     deadline = asyncio.get_running_loop().time() + timeout
     while True:
-        data = await api("GET", "/tasks/", params={"task_id": task_id})
+        r = await client.get("/tasks/", params={"task_id": task_id})
+        if r.status_code == 403:  # the Paperless user lacks "view" on tasks: can't check, not a failure
+            return "unchecked", None
+        if r.is_error:
+            raise RuntimeError(f"Paperless {r.status_code} on GET /tasks/: {r.text[:500]}")
+        data = r.json()
         tasks = data.get("results", []) if isinstance(data, dict) else data  # v10 paginates, v9 doesn't
         if tasks:
             task = tasks[0]
